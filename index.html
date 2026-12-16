@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#071429">
+  <title>DinosRun — 360° 다이아몬드 런</title>
+  <link rel="shortcut icon" href="TemplateData/favicon.ico">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 20%, #102544 0%, #071429 75%);
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      color: #f4f7fb;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage-wrap {
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #unity-fullscreen-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #071429;
+      overflow: hidden;
+    }
+    @media (hover: hover) and (pointer: fine) and (min-aspect-ratio: 3/4) {
+      #unity-fullscreen-container {
+        height: min(96dvh, 940px);
+        width: auto;
+        aspect-ratio: 9 / 16;
+        border-radius: 18px;
+        border: 2px solid rgba(203, 169, 98, 0.35);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      }
+    }
+    #unity-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #071429;
+      touch-action: none;
+    }
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: linear-gradient(180deg, #0b1c38 0%, #071429 100%);
+      z-index: 20;
+      padding: 24px;
+      text-align: center;
+    }
+    .title-badge {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #f2c85b;
+      text-shadow: 0 3px 14px rgba(242, 200, 91, 0.35);
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #a8bdd8;
+      letter-spacing: 0.4px;
+    }
+    .bar-track {
+      width: min(260px, 76%);
+      height: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      border: 1px solid rgba(242, 200, 91, 0.35);
+      overflow: hidden;
+    }
+    .bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #2b7de9 0%, #f2c85b 100%);
+      transition: width 0.12s ease-out;
+    }
+    #loading-percent {
+      font-size: 13px;
+      font-weight: 700;
+      color: #dbe8f8;
+    }
+    #unity-warning {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      top: 12px;
+      z-index: 30;
+      display: none;
+      font-size: 12px;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <div id="unity-fullscreen-container">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+      <div id="loading-overlay">
+        <div class="title-badge">DINOS RUN</div>
+        <div class="subtitle">360° 다이아몬드 원버튼 런 · 로딩 중...</div>
+        <div class="bar-track"><div id="loading-bar-fill" class="bar-fill"></div></div>
+        <div id="loading-percent">0%</div>
+      </div>
+      <div id="unity-warning"></div>
+    </div>
+  </div>
+  <script>
+    const canvas = document.querySelector("#unity-canvas");
+    const loadingOverlay = document.querySelector("#loading-overlay");
+    const loadingFill = document.querySelector("#loading-bar-fill");
+    const loadingPct = document.querySelector("#loading-percent");
+    const warningBanner = document.querySelector("#unity-warning");
+
+    function unityShowBanner(msg, type) {
+      function updateBannerVisibility() {
+        warningBanner.style.display = warningBanner.children.length ? "block" : "none";
+      }
+      const div = document.createElement("div");
+      div.innerHTML = msg;
+      div.style.padding = "8px 12px";
+      if (type === "error") {
+        div.style.background = "#b91c1c";
+        div.style.color = "#fff";
+      } else {
+        div.style.background = "#d97706";
+        div.style.color = "#fff";
+        setTimeout(() => {
+          div.remove();
+          updateBannerVisibility();
+        }, 4000);
+      }
+      warningBanner.appendChild(div);
+      updateBannerVisibility();
+    }
+
+    const buildUrl = "Build";
+    const loaderUrl = buildUrl + "/WebGL.loader.js";
+    const config = {
+      arguments: [],
+      dataUrl: buildUrl + "/WebGL.data.unityweb",
+      frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+      codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      fullscreenElementID: "unity-fullscreen-container",
+      companyName: "DinosFan",
+      productName: "DinosRun",
+      productVersion: "1.0",
+      autoSyncPersistentDataPath: true,
+      showBanner: unityShowBanner
+    };
+
+    const script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onload = () => {
+      createUnityInstance(canvas, config, (progress) => {
+        const pct = Math.min(100, Math.round(progress * 100));
+        loadingFill.style.width = pct + "%";
+        loadingPct.textContent = pct + "%";
+      }).then(() => {
+        loadingOverlay.style.display = "none";
+      }).catch((message) => {
+        loadingPct.textContent = "로딩 실패: " + message;
+        unityShowBanner(String(message), "error");
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
